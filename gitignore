@@ -1,0 +1,39 @@
+# Local planning notes (agent + personal context, not for the repo)
+.plan/
+
+# Dependencies
+node_modules/
+
+# WXT / build output
+.output/
+.wxt/
+dist/
+*.zip
+web-ext.config.ts
+stats.html
+stats-*.json
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Agent local state
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Test output
+coverage/
