@@ -1,7 +1,8 @@
 import { isSafeDataUrl } from '@/lib/css-escape';
 
-// Over this, a handful of assets would fill storage.local's 10 MB quota.
-export const MAX_ASSET_BYTES = 3 * 1024 * 1024;
+// Per file. Each one is also inlined into the page's CSS on every visit,
+// so very large files slow page loads even within the 100 MB total.
+export const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 
 const FONT_TYPES: Record<string, string> = {
   ttf: 'font/ttf',

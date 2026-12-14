@@ -11,7 +11,7 @@ import type { Rule } from './types';
 // The marker is visible to the site. It holds only "on" and a colour, never
 // rules or CSS, and is read back as untrusted input.
 
-export const HINT_KEY = 'restyle:hint';
+export const HINT_KEY = 'drip:hint';
 
 /** Safety net: the page is never hidden longer than this, whatever happens. */
 export const GUARD_TIMEOUT_MS = 1000;
@@ -49,5 +49,5 @@ export function guardCss(color: string | null): string {
   const hide = 'body { opacity: 0 !important; }';
   // The guard goes in before the page's own styles, so it loses ties to the
   // page's !important backgrounds; the :not(#id) adds id-level specificity.
-  return color ? `html:not(#restyle-guard) { background-color: ${color} !important; }\n${hide}` : hide;
+  return color ? `html:not(#drip-guard) { background-color: ${color} !important; }\n${hide}` : hide;
 }

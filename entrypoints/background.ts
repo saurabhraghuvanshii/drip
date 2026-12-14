@@ -3,5 +3,5 @@ export default defineBackground(() => {
   // updates and is never left in a stale state.
   browser.sidePanel
     .setPanelBehavior({ openPanelOnActionClick: true })
-    .catch((error: unknown) => console.error('Restyle: setPanelBehavior failed', error));
+    .catch((error: unknown) => console.error('Drip: setPanelBehavior failed', error));
 });

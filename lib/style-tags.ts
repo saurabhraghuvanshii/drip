@@ -2,7 +2,7 @@ import { sanitizeCss } from './css-sanitize';
 import { enabledRules, ruleCss } from './rules';
 import type { Rule } from './types';
 
-const PREFIX = 'restyle-';
+const PREFIX = 'drip-';
 
 export type StyleTag = { key: string; css: string };
 export type Preview = { replacesRuleId: string | null; css: string };
@@ -11,7 +11,7 @@ function pushSafe(tags: StyleTag[], key: string, css: string, label: string): vo
   if (!css) return;
   const result = sanitizeCss(css);
   if (result.ok) tags.push({ key, css: result.css });
-  else console.warn(`Restyle: skipped "${label}": ${result.reason}`);
+  else console.warn(`Drip: skipped "${label}": ${result.reason}`);
 }
 
 /**
@@ -28,7 +28,7 @@ export function buildStyleTags(saved: Rule[], preview: Preview | null): StyleTag
       css = ruleCss(rule);
     } catch (error: unknown) {
       // One corrupt rule must not stop the others from applying.
-      console.warn(`Restyle: skipped rule "${rule.prompt}"`, error);
+      console.warn(`Drip: skipped rule "${rule.prompt}"`, error);
       continue;
     }
     pushSafe(tags, rule.id, css.main, rule.prompt);
@@ -39,7 +39,7 @@ export function buildStyleTags(saved: Rule[], preview: Preview | null): StyleTag
 }
 
 /**
- * Make the page's Restyle <style> tags match `tags` exactly, in order, so
+ * Make the page's Drip <style> tags match `tags` exactly, in order, so
  * later rules win ties.
  */
 export function syncStyleTags(doc: Document, tags: StyleTag[]): void {

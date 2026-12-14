@@ -5,7 +5,7 @@ export type SiteResult =
 // Chrome blocks extensions from these even with <all_urls>.
 const BLOCKED_HOSTS = new Set(['chromewebstore.google.com']);
 
-/** Decide whether a tab URL is a page Restyle can style, and key it by hostname. */
+/** Decide whether a tab URL is a page Drip can style, and key it by hostname. */
 export function siteFromUrl(url: string | undefined): SiteResult {
   if (!url) return { ok: false, reason: 'No page is open in this tab.' };
 

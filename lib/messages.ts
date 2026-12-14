@@ -4,7 +4,7 @@
 // the panel closes or switches tabs the port disconnects, and the page drops
 // the unsaved preview on its own. Nothing previewed can outlive the panel.
 
-export const PREVIEW_PORT = 'restyle-preview';
+export const PREVIEW_PORT = 'drip-preview';
 
 export type PanelToPage =
   | { type: 'preview'; replacesRuleId: string | null; css: string }

@@ -189,7 +189,7 @@ function fontFamily(font: FontChoice, slot: string): { face: string | null; fami
     if (!name) return { face: null, family: null };
     return { face: null, family: GENERIC_FAMILIES.has(name) ? name : `${cssString(name)}, sans-serif` };
   }
-  const familyName = cssString(`restyle-${slot}`);
+  const familyName = cssString(`drip-${slot}`);
   const src = cssDataUrl(font.dataUrl);
   return {
     face: src ? `@font-face { font-family: ${familyName}; src: ${src}; font-display: swap; }` : null,
@@ -200,7 +200,7 @@ function fontFamily(font: FontChoice, slot: string): { face: string | null; fami
 // Images are referenced through custom properties whose values live in the
 // asset CSS, so the main CSS stays small and can be injected before paint.
 function imageVar(slot: ImageSlot): string {
-  return `var(--restyle-${slot})`;
+  return `var(--drip-${slot})`;
 }
 
 type ImageSlot = 'background' | 'sticker' | 'cursor';
@@ -232,10 +232,10 @@ function backgroundLayer(bg: Design['background'], darkSmart: boolean): string |
 
 const KEYFRAMES = {
   rainbow:
-    '@keyframes restyle-rainbow { 0%, 100% { color: #ff004c; } 17% { color: #ff9900; } 33% { color: #ffe600; } 50% { color: #00e676; } 67% { color: #00b0ff; } 83% { color: #d500f9; } }',
+    '@keyframes drip-rainbow { 0%, 100% { color: #ff004c; } 17% { color: #ff9900; } 33% { color: #ffe600; } 50% { color: #00e676; } 67% { color: #00b0ff; } 83% { color: #d500f9; } }',
   shake:
-    '@keyframes restyle-shake { 0%, 100% { translate: 0 0; } 25% { translate: -4px 2px; } 50% { translate: 3px -3px; } 75% { translate: -2px -2px; } }',
-  spin: '@keyframes restyle-spin { to { rotate: 360deg; } }',
+    '@keyframes drip-shake { 0%, 100% { translate: 0 0; } 25% { translate: -4px 2px; } 50% { translate: 3px -3px; } 75% { translate: -2px -2px; } }',
+  spin: '@keyframes drip-spin { to { rotate: 360deg; } }',
 };
 
 /**
@@ -254,7 +254,7 @@ function assetCss(d: Design, faces: Array<string | null>): string {
   ];
   for (const [slot, image] of images) {
     const url = image ? cssDataUrl(image.dataUrl) : null;
-    if (url) vars.push(`--restyle-${slot}: ${url}`);
+    if (url) vars.push(`--drip-${slot}: ${url}`);
   }
   return [block(':root', vars), ...faces].filter((part): part is string => Boolean(part)).join('\n\n');
 }
@@ -370,17 +370,17 @@ export function designToCss(d: Design): RuleCss {
   const fun = d.fun;
   if (fun.rainbowText) {
     keyframes.add(KEYFRAMES.rainbow);
-    out.push(block(`${scope} *`, ['animation: restyle-rainbow 3s linear infinite']));
+    out.push(block(`${scope} *`, ['animation: drip-rainbow 3s linear infinite']));
   }
   // rotate and translate are separate properties, so spin and shake combine.
   const bodyAnimations: string[] = [];
   if (fun.spin) {
     keyframes.add(KEYFRAMES.spin);
-    bodyAnimations.push('restyle-spin 12s linear infinite');
+    bodyAnimations.push('drip-spin 12s linear infinite');
   }
   if (fun.shake) {
     keyframes.add(KEYFRAMES.shake);
-    bodyAnimations.push('restyle-shake 0.25s linear infinite');
+    bodyAnimations.push('drip-shake 0.25s linear infinite');
   }
   if (bodyAnimations.length) {
     out.push(block('body', [`animation: ${bodyAnimations.join(', ')}`, 'transform-origin: 50% 50vh']));

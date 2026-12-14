@@ -31,8 +31,8 @@ function installFlashGuard(): () => void {
   const hint = parseHint(readHint());
   if (!hint) return () => {};
   const guard = document.createElement('style');
-  // No id: syncStyleTags owns style[id^="restyle-"] and must not touch this.
-  guard.dataset.restyleGuard = '';
+  // No id: syncStyleTags owns style[id^="drip-"] and must not touch this.
+  guard.dataset.dripGuard = '';
   guard.textContent = guardCss(hint.color);
   document.documentElement.append(guard);
   const remove = () => guard.remove();
@@ -55,7 +55,7 @@ export default defineContentScript({
       try {
         syncStyleTags(document, buildStyleTags(withAssets(rules, assets), preview));
       } catch (error: unknown) {
-        console.warn('Restyle: could not apply styles', error);
+        console.warn('Drip: could not apply styles', error);
       }
     };
 

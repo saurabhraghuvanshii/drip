@@ -26,7 +26,7 @@ export function App() {
     return (
       <main className="app">
         <header className="header">
-          <h1>Restyle</h1>
+          <h1>Drip</h1>
         </header>
         <p className="notice">{active.site.ok ? '' : active.site.reason}</p>
       </main>
@@ -36,7 +36,7 @@ export function App() {
   return (
     <main className="app">
       <header className="header">
-        <h1>Restyle</h1>
+        <h1>Drip</h1>
         <span className="host" title={hostname}>
           {hostname}
         </span>

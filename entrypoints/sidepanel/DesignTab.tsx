@@ -143,12 +143,7 @@ export function DesignTab(props: {
       await saveDesign(hostname, draft);
       setDirty(false);
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : '';
-      setError(
-        /quota/i.test(message)
-          ? 'Storage is full. Remove some images or rules on other sites, or use smaller files.'
-          : message || 'Could not save.',
-      );
+      setError(e instanceof Error ? e.message : 'Could not save.');
     } finally {
       setSaving(false);
     }
@@ -169,7 +164,7 @@ export function DesignTab(props: {
   return (
     <div className="design">
       {previewStatus === 'unavailable' && (
-        <p className="notice">Reload this page to see live previews. Restyle cannot reach pages opened before it was installed.</p>
+        <p className="notice">Reload this page to see live previews. Drip cannot reach pages opened before it was installed.</p>
       )}
 
       <Section title="Theme" open>
