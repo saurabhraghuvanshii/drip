@@ -40,7 +40,8 @@ Three contexts, which talk only through typed messages defined in `lib/messages.
 
 Shared logic lives in `lib/`. All storage access goes through `lib/storage.ts`.
 
-- **Storage layout.** Per site, two keys: `site:<host>` holds the rules (small, read first so styles land before paint) and `assets:<host>` holds inline images and fonts as data URLs (read second). Saved designs keep file data out of the rules; `lib/design-assets.ts` splits and merges them.
+- **Storage layout.** Per site: `site:<host>` holds the rules (small, read first so styles land before paint), `paused:<host>` is present while the user has switched the site off (read with the rules in one call; pausing never rewrites rules), and `assets:<host>` holds inline images and fonts as data URLs (read second). Saved designs keep file data out of the rules; `lib/design-assets.ts` splits and merges them.
+- **Export / import** (`lib/export.ts`) never includes settings or the API key. Imported files are untrusted: every field is type-checked, CSS and designs must pass the sanitiser, files must be safe data URLs, and existing rules are never overwritten.
 - **Visual designs** are stored as settings, not CSS. `lib/design.ts` generates the CSS in both the panel and the page.
 - **Previews** go over a long-lived port (`PREVIEW_PORT`). Each panel tab has its own slot (`PREVIEW_SLOTS`: design, ai), layered after saved rules; a port can only replace or clear previews it sent. When the panel closes or switches tabs the port drops and the page removes that panel's previews by itself.
 - **AI requests** go over a port (`GENERATE_PORT`) from the panel to the worker, which reads settings from storage per request, calls the endpoint and returns raw text. The panel pings to keep the worker alive and disconnects to cancel. The panel extracts and sanitises the CSS. Prompt building and response parsing live in `lib/llm.ts`.

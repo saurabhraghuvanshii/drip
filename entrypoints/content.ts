@@ -10,7 +10,7 @@ import {
   type PageToPanel,
   type SummaryResponse,
 } from '@/lib/messages';
-import { getSiteAssets, getSiteRules, watchSiteAssets, watchSiteRules } from '@/lib/storage';
+import { getSiteAssets, getSiteState, watchSiteAssets, watchSitePaused, watchSiteRules } from '@/lib/storage';
 import { buildStyleTags, syncStyleTags, type Preview } from '@/lib/style-tags';
 import type { Rule } from '@/lib/types';
 
@@ -58,6 +58,9 @@ export default defineContentScript({
     const hostname = location.hostname;
     let rules: Rule[] = [];
     let assets: SiteAssets = {};
+    // "Turn off on this site": saved rules stay stored but none apply.
+    let paused = false;
+    const activeRules = () => (paused ? [] : rules);
     // At most one preview per panel tab, remembered with the port that sent
     // it: when that panel disconnects only its own previews are dropped, not
     // ones from a panel that has connected since.
@@ -69,16 +72,23 @@ export default defineContentScript({
       });
     const render = () => {
       try {
-        syncStyleTags(document, buildStyleTags(withAssets(rules, assets), orderedPreviews()));
+        syncStyleTags(document, buildStyleTags(withAssets(activeRules(), assets), orderedPreviews()));
       } catch (error: unknown) {
         console.warn('Drip: could not apply styles', error);
       }
     };
 
+    const update = () => {
+      render();
+      writeHint(hintFor(activeRules()));
+    };
     watchSiteRules(hostname, (next) => {
       rules = next;
-      render();
-      writeHint(hintFor(rules));
+      update();
+    });
+    watchSitePaused(hostname, (next) => {
+      paused = next;
+      update();
     });
     watchSiteAssets(hostname, (next) => {
       assets = next;
@@ -88,12 +98,12 @@ export default defineContentScript({
     // Rules first: they are small, so styling lands before first paint.
     // Images and fonts can be megabytes and follow a moment later.
     // Storage reads are served in order, so request the small one first.
-    const rulesRead = getSiteRules(hostname);
+    const stateRead = getSiteState(hostname);
     const assetsRead = getSiteAssets(hostname);
-    rules = await rulesRead;
+    ({ rules, paused } = await stateRead);
     render();
     removeGuard();
-    writeHint(hintFor(rules));
+    writeHint(hintFor(activeRules()));
     assets = await assetsRead;
     if (Object.keys(assets).length > 0) render();
 

@@ -1,66 +1,94 @@
 import { useEffect, useState } from 'react';
 
-import { ruleCss } from '@/lib/rules';
-import { deleteRule, getStorageUsage, toggleRule } from '@/lib/storage';
+import type { PanelToPage } from '@/lib/messages';
+import { getStorageUsage, setSitePaused } from '@/lib/storage';
 import type { Rule } from '@/lib/types';
+
+import { AllSites } from './AllSites';
+import { ImportExport } from './ImportExport';
+import { RuleList } from './RuleList';
 
 function formatMb(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function shortCss(rule: Rule): string {
-  // Inline images would flood the list with base64.
-  return ruleCss(rule).main.replace(/data:[^"')]{80,}/g, (m) => `${m.slice(0, 40)}…`);
-}
+type View = 'site' | 'all';
 
-export function RulesTab(props: { hostname: string; rules: Rule[] }) {
-  const { hostname, rules } = props;
+/** `site` is null on pages Drip cannot change; only the all-sites view is shown then. */
+export function RulesTab(props: {
+  site: { hostname: string; rules: Rule[]; paused: boolean } | null;
+  sendPreview: (message: PanelToPage) => void;
+  onOpenDesign: () => void;
+}) {
+  const { site } = props;
+  const [view, setView] = useState<View>(site ? 'site' : 'all');
   const [error, setError] = useState<string | null>(null);
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
+  const shown: View = site ? view : 'all';
 
   useEffect(() => {
     void getStorageUsage().then(setUsage, () => setUsage(null));
-  }, [rules]);
-
-  const run = async (work: Promise<void>) => {
-    setError(null);
-    try {
-      await work;
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
-    }
-  };
+  }, [site?.rules]);
 
   return (
     <div className="tab">
-      {error && <p className="error">{error}</p>}
-      {rules.length === 0 ? (
-        <p className="muted">Nothing saved for {hostname} yet.</p>
-      ) : (
-        <ul className="rules">
-          {rules.map((rule) => (
-            <li key={rule.id} className={rule.enabled ? '' : 'off'}>
-              <div className="rule-head">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={rule.enabled}
-                    onChange={(e) => void run(toggleRule(hostname, rule.id, e.target.checked))}
-                  />
-                  {rule.prompt}
-                </label>
-                <button type="button" className="link danger" onClick={() => void run(deleteRule(hostname, rule.id))}>
-                  Delete
-                </button>
-              </div>
-              <details>
-                <summary className="small muted">CSS</summary>
-                <pre>{shortCss(rule)}</pre>
-              </details>
-            </li>
+      {site && (
+        <div className="segmented" role="radiogroup" aria-label="Show rules for">
+          {(
+            [
+              ['site', 'This site'],
+              ['all', 'All sites'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={shown === id}
+              className={shown === id ? 'active' : ''}
+              onClick={() => setView(id)}
+            >
+              {label}
+            </button>
           ))}
-        </ul>
+        </div>
       )}
+      {error && <p className="error">{error}</p>}
+
+      {shown === 'site' && site ? (
+        <>
+          <label className="check site-switch">
+            <input
+              type="checkbox"
+              checked={!site.paused}
+              onChange={(e) => {
+                setError(null);
+                setSitePaused(site.hostname, !e.target.checked).catch(() => setError('Could not change that.'));
+              }}
+            />
+            Drip is {site.paused ? 'off' : 'on'} for {site.hostname}
+          </label>
+          {site.paused && (
+            <p className="muted small">None of this site's rules apply until you switch it back on. Nothing is deleted.</p>
+          )}
+          {site.rules.length === 0 ? (
+            <p className="muted">Nothing saved for {site.hostname} yet.</p>
+          ) : (
+            <RuleList
+              hostname={site.hostname}
+              rules={site.rules}
+              editable
+              sendPreview={props.sendPreview}
+              onOpenDesign={props.onOpenDesign}
+              onError={setError}
+            />
+          )}
+          <ImportExport hostname={site.hostname} />
+        </>
+      ) : (
+        <AllSites currentHost={site?.hostname ?? null} />
+      )}
+
       {usage && (
         <p className="muted small">
           Storage: {formatMb(usage.used)} of {formatMb(usage.quota)} used across all sites.

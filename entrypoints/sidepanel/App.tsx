@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { checkSettings } from '@/lib/llm';
+import { setSitePaused } from '@/lib/storage';
 
 import { AiTab } from './AiTab';
 import { CssTab } from './CssTab';
@@ -25,14 +26,16 @@ const TABS: ReadonlyArray<readonly [Tab, string]> = [
 export function App() {
   const active = useActiveSite();
   const hostname = active.site.ok ? active.site.hostname : null;
-  const { rules, loaded } = useSiteRules(hostname);
+  const { rules, paused, loaded } = useSiteRules(hostname);
   const preview = usePreview(hostname ? active.tabId : null, active.pageKey);
   const { settings, loaded: settingsLoaded } = useSettings();
   const [tab, setTab] = useState<Tab>('ai');
 
-  // Settings are global, so they stay reachable on pages Drip cannot style.
-  const shown: Tab = hostname ? tab : 'settings';
-  const visibleTabs = hostname ? TABS : TABS.filter(([id]) => id === 'settings');
+  // Settings and the all-sites list are global, so they stay reachable on
+  // pages Drip cannot style.
+  const globalTabs: Tab[] = ['rules', 'settings'];
+  const shown: Tab = hostname || globalTabs.includes(tab) ? tab : 'settings';
+  const visibleTabs = hostname ? TABS : TABS.filter(([id]) => globalTabs.includes(id));
 
   return (
     <main className="app">
@@ -45,6 +48,18 @@ export function App() {
         )}
       </header>
       {!active.site.ok && <p className="notice">{active.site.reason}</p>}
+      {hostname && paused && (
+        <p className="notice paused">
+          Drip is switched off for this site.{' '}
+          <button
+            type="button"
+            className="link"
+            onClick={() => void setSitePaused(hostname, false).catch(() => undefined)}
+          >
+            Switch on
+          </button>
+        </p>
+      )}
       <nav className="tabs" role="tablist">
         {visibleTabs.map(([id, label]) => (
           <button
@@ -60,7 +75,9 @@ export function App() {
           </button>
         ))}
       </nav>
-      {shown === 'settings' ? (
+      {shown === 'rules' && !hostname ? (
+        <RulesTab site={null} sendPreview={preview.send} onOpenDesign={() => setTab('design')} />
+      ) : shown === 'settings' ? (
         settingsLoaded ? (
           <SettingsTab settings={settings} />
         ) : (
@@ -76,7 +93,8 @@ export function App() {
               key={hostname}
               hostname={hostname}
               tabId={active.tabId}
-              rules={rules}
+              // A paused site shows none of its rules, so the model should not build on them.
+              rules={paused ? [] : rules}
               hasSettings={checkSettings(settings).ok}
               onOpenSettings={() => setTab('settings')}
               previewStatus={preview.status}
@@ -93,7 +111,13 @@ export function App() {
             />
           </div>
           {shown === 'css' && <CssTab hostname={hostname} tabId={active.tabId} />}
-          {shown === 'rules' && <RulesTab hostname={hostname} rules={rules} />}
+          {shown === 'rules' && (
+            <RulesTab
+              site={{ hostname, rules, paused }}
+              sendPreview={preview.send}
+              onOpenDesign={() => setTab('design')}
+            />
+          )}
         </>
       )}
     </main>

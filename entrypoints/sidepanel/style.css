@@ -464,3 +464,116 @@ h1 {
   background: var(--panel);
   border: 1px solid var(--line);
 }
+
+.segmented {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  align-self: flex-start;
+}
+
+.segmented button {
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 4px 12px;
+  color: var(--muted);
+}
+
+.segmented button.active {
+  background: var(--panel);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.site-switch {
+  font-weight: 600;
+}
+
+.notice.paused {
+  border-color: var(--accent);
+}
+
+.rule-actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.rule-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule-head .check {
+  min-width: 0;
+}
+
+.rule-date {
+  margin: 2px 0 0;
+}
+
+.rule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rule-editor input,
+.rule-editor textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.sites {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sites li {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sites li.off .site-name {
+  opacity: 0.55;
+}
+
+.sites p {
+  margin: 0;
+}
+
+.site-name {
+  font-weight: 600;
+  color: var(--fg);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.all-sites,
+.import-export {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.import-export {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}

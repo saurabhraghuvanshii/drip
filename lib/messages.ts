@@ -11,7 +11,7 @@ export const PREVIEW_PORT = 'drip-preview';
  * design can be shown together and clearing one never wipes the other.
  * Slots are layered in PREVIEW_SLOTS order, after all saved rules.
  */
-export const PREVIEW_SLOTS = ['design', 'ai'] as const;
+export const PREVIEW_SLOTS = ['design', 'edit', 'ai'] as const;
 export type PreviewSlot = (typeof PREVIEW_SLOTS)[number];
 
 export type PanelToPage =

@@ -1,6 +1,7 @@
 import { storage } from '#imports';
 
 import type { Design } from './design';
+import { buildExport, mergeSite, type ExportFile, type ParsedImport, type SiteData } from './export';
 import { pruneAssets, splitAssets, type SiteAssets } from './design-assets';
 import { entryBytes, exceedsLimit, projectedBytes, STORAGE_LIMIT_BYTES, StorageLimitError } from './storage-limit';
 import { addRule, createRule, findDesignRule, removeRule, setRuleEnabled, upsertDesign } from './rules';
@@ -13,9 +14,20 @@ import type { Rule, Settings } from './types';
 //
 // Per site there are two keys:
 //   site:<host>    the rules, small, read first so styling lands before paint
+//   paused:<host>  present (true) while the user has switched the site off;
+//                  kept apart so pausing never rewrites or loses the rules
 //   assets:<host>  inline images and fonts for those rules, read second
 type SiteKey = `local:site:${string}`;
 type AssetsKey = `local:assets:${string}`;
+type PausedKey = `local:paused:${string}`;
+
+const SITE_PREFIX = 'site:';
+const PAUSED_PREFIX = 'paused:';
+const ASSETS_PREFIX = 'assets:';
+
+function pausedKey(hostname: string): PausedKey {
+  return `local:paused:${hostname}`;
+}
 
 function siteKey(hostname: string): SiteKey {
   return `local:site:${hostname}`;
@@ -27,6 +39,29 @@ function assetsKey(hostname: string): AssetsKey {
 
 export async function getSiteRules(hostname: string): Promise<Rule[]> {
   return (await storage.getItem<Rule[]>(siteKey(hostname))) ?? [];
+}
+
+/** Rules and the paused flag in one storage read, for the page at document_start. */
+export async function getSiteState(hostname: string): Promise<{ rules: Rule[]; paused: boolean }> {
+  const [rules, paused] = await storage.getItems([siteKey(hostname), pausedKey(hostname)]);
+  return {
+    rules: Array.isArray(rules?.value) ? (rules.value as Rule[]) : [],
+    paused: paused?.value === true,
+  };
+}
+
+export async function getSitePaused(hostname: string): Promise<boolean> {
+  return (await storage.getItem<boolean>(pausedKey(hostname))) === true;
+}
+
+export function watchSitePaused(hostname: string, onChange: (paused: boolean) => void): () => void {
+  return storage.watch<boolean>(pausedKey(hostname), (next) => onChange(next === true));
+}
+
+/** Always allowed, like toggles: switching things off must never hit the storage cap. */
+export async function setSitePaused(hostname: string, paused: boolean): Promise<void> {
+  if (paused) await storage.setItem(pausedKey(hostname), true);
+  else await storage.removeItem(pausedKey(hostname));
 }
 
 export async function getSiteAssets(hostname: string): Promise<SiteAssets> {
@@ -99,6 +134,92 @@ export async function saveDesign(hostname: string, design: Design): Promise<void
   const id = findDesignRule(next)?.id;
   if (!id) throw new Error('Could not save the design.');
   await writeSite(hostname, next, { ...assets, [id]: split.assets });
+}
+
+/** Change a hand-written or AI rule's label and CSS. Visual designs are edited in the Design tab. */
+export function updateRuleCss(hostname: string, ruleId: string, prompt: string, css: string): Promise<void> {
+  return updateSiteRules(hostname, (rules) =>
+    rules.map((rule) => (rule.id === ruleId && !rule.design ? { ...rule, prompt, css } : rule)),
+  );
+}
+
+export type SiteSummary = { hostname: string; rules: Rule[]; paused: boolean; bytes: number };
+
+/** Every site with saved rules or a pause flag. Reads only the small keys, never the files. */
+export async function listSites(): Promise<SiteSummary[]> {
+  const area = browser.storage.local;
+  const keys = await area.getKeys();
+  const hosts = new Set<string>();
+  for (const key of keys) {
+    if (key.startsWith(SITE_PREFIX)) hosts.add(key.slice(SITE_PREFIX.length));
+    else if (key.startsWith(PAUSED_PREFIX)) hosts.add(key.slice(PAUSED_PREFIX.length));
+  }
+  const small = await area.get([...hosts].flatMap((host) => [SITE_PREFIX + host, PAUSED_PREFIX + host]));
+  const sites = await Promise.all(
+    [...hosts].map(async (hostname): Promise<SiteSummary> => {
+      const rules: unknown = small[SITE_PREFIX + hostname];
+      const bytes = await area.getBytesInUse([SITE_PREFIX + hostname, ASSETS_PREFIX + hostname]);
+      return {
+        hostname,
+        rules: Array.isArray(rules) ? (rules as Rule[]) : [],
+        paused: small[PAUSED_PREFIX + hostname] === true,
+        bytes,
+      };
+    }),
+  );
+  return sites.sort((a, b) => a.hostname.localeCompare(b.hostname));
+}
+
+/** Fires on any change to any site's rules, files or pause flag. */
+export function watchAllSites(onChange: () => void): () => void {
+  const listener = (changes: Record<string, unknown>) => {
+    if (Object.keys(changes).some((key) => /^(site|assets|paused):/.test(key))) onChange();
+  };
+  browser.storage.local.onChanged.addListener(listener);
+  return () => browser.storage.local.onChanged.removeListener(listener);
+}
+
+export async function deleteSite(hostname: string): Promise<void> {
+  await storage.removeItems([siteKey(hostname), assetsKey(hostname), pausedKey(hostname)]);
+}
+
+/** One file for the given sites, or every site. Never includes settings or the API key. */
+export async function exportSites(hostnames?: string[]): Promise<ExportFile> {
+  const hosts = hostnames ?? (await listSites()).map((site) => site.hostname);
+  const sites: Record<string, SiteData> = {};
+  for (const hostname of hosts) {
+    const [{ rules, paused }, assets] = await Promise.all([getSiteState(hostname), getSiteAssets(hostname)]);
+    if (rules.length > 0 || paused) sites[hostname] = { rules, assets, paused };
+  }
+  return buildExport(sites, new Date());
+}
+
+export type ImportSummary = { added: number; skipped: number; invalid: number; sites: number; error?: string };
+
+/**
+ * Merge a parsed export into storage, site by site. Each site's write goes
+ * through the storage cap; if one is refused, earlier sites stay imported and
+ * the summary says where it stopped.
+ */
+export async function importSites(parsed: ParsedImport): Promise<ImportSummary> {
+  const summary: ImportSummary = { added: 0, skipped: 0, invalid: parsed.invalid, sites: 0 };
+  for (const [hostname, data] of Object.entries(parsed.sites)) {
+    const [rules, assets] = await Promise.all([getSiteRules(hostname), getSiteAssets(hostname)]);
+    const merged = mergeSite(rules, assets, data.rules);
+    summary.skipped += merged.skipped;
+    if (merged.added === 0 && !data.paused) continue;
+    try {
+      if (merged.added > 0) await writeSite(hostname, merged.rules, merged.assets);
+      // Only pause; an import never switches back on a site the user paused.
+      if (data.paused) await setSitePaused(hostname, true);
+    } catch (e: unknown) {
+      summary.error = e instanceof Error ? e.message : 'Could not save everything.';
+      break;
+    }
+    summary.added += merged.added;
+    summary.sites += 1;
+  }
+  return summary;
 }
 
 export async function getStorageUsage(): Promise<{ used: number; quota: number }> {
