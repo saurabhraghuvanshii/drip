@@ -29,3 +29,27 @@ export function isPanelToPage(value: unknown): value is PanelToPage {
 export function isPageToPanel(value: unknown): value is PageToPanel {
   return isRecord(value) && value.type === 'ready';
 }
+
+// One-off request from the panel for the page outline (M2). Kept separate
+// from the preview port: it needs a reply and must work with no preview open.
+export type SummaryRequest = { type: 'get-summary' };
+
+export type SummaryResponse =
+  | { ok: true; text: string; tokens: number; depth: number; truncated: boolean }
+  | { ok: false; reason: string };
+
+export function isSummaryRequest(value: unknown): value is SummaryRequest {
+  return isRecord(value) && value.type === 'get-summary';
+}
+
+export function isSummaryResponse(value: unknown): value is SummaryResponse {
+  if (!isRecord(value)) return false;
+  if (value.ok === false) return typeof value.reason === 'string';
+  return (
+    value.ok === true &&
+    typeof value.text === 'string' &&
+    typeof value.tokens === 'number' &&
+    typeof value.depth === 'number' &&
+    typeof value.truncated === 'boolean'
+  );
+}

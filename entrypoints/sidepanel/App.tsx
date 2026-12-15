@@ -70,7 +70,7 @@ export function App() {
               sendPreview={preview.send}
             />
           </div>
-          {tab === 'css' && <CssTab hostname={hostname} />}
+          {tab === 'css' && <CssTab hostname={hostname} tabId={active.tabId} />}
           {tab === 'rules' && <RulesTab hostname={hostname} rules={rules} />}
         </>
       )}

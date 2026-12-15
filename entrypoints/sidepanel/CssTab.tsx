@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { sanitizeCss } from '@/lib/css-sanitize';
 import { saveNewRule } from '@/lib/storage';
 
+import { PageOutline } from './PageOutline';
+
 const MANUAL_LABEL = 'Manual CSS';
 
-export function CssTab(props: { hostname: string }) {
+export function CssTab(props: { hostname: string; tabId: number | null }) {
   const [css, setCss] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +43,7 @@ export function CssTab(props: { hostname: string }) {
       </button>
       {error && <p className="error">{error}</p>}
       <p className="muted small">Each save adds a rule you can switch off or delete in the Rules tab.</p>
+      <PageOutline tabId={props.tabId} />
     </div>
   );
 }

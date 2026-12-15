@@ -1,7 +1,14 @@
 import type { SiteAssets } from '@/lib/design-assets';
 import { withAssets } from '@/lib/design-assets';
 import { GUARD_TIMEOUT_MS, guardCss, HINT_KEY, hintFor, parseHint } from '@/lib/flash-guard';
-import { isPanelToPage, PREVIEW_PORT, type PageToPanel } from '@/lib/messages';
+import { summarizePage } from '@/lib/dom-summary';
+import {
+  isPanelToPage,
+  isSummaryRequest,
+  PREVIEW_PORT,
+  type PageToPanel,
+  type SummaryResponse,
+} from '@/lib/messages';
 import { getSiteAssets, getSiteRules, watchSiteAssets, watchSiteRules } from '@/lib/storage';
 import { buildStyleTags, syncStyleTags, type Preview } from '@/lib/style-tags';
 import type { Rule } from '@/lib/types';
@@ -88,6 +95,18 @@ export default defineContentScript({
     } else {
       render();
     }
+
+    browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+      if (sender.id !== browser.runtime.id || !isSummaryRequest(message)) return;
+      let response: SummaryResponse;
+      try {
+        response = { ok: true, ...summarizePage(document) };
+      } catch (error: unknown) {
+        console.warn('Drip: could not summarise the page', error);
+        response = { ok: false, reason: 'Could not read this page.' };
+      }
+      sendResponse(response);
+    });
 
     browser.runtime.onConnect.addListener((port) => {
       if (port.name !== PREVIEW_PORT || port.sender?.id !== browser.runtime.id) return;
