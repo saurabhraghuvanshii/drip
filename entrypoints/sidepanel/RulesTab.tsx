@@ -72,7 +72,12 @@ export function RulesTab(props: {
             <p className="muted small">None of this site's rules apply until you switch it back on. Nothing is deleted.</p>
           )}
           {site.rules.length === 0 ? (
-            <p className="muted">Nothing saved for {site.hostname} yet.</p>
+            <div className="empty">
+              <p>Nothing saved for {site.hostname} yet.</p>
+              <p className="muted small">
+                Describe a change in the AI tab, pick a look in Design, or write CSS. What you keep shows up here.
+              </p>
+            </div>
           ) : (
             <RuleList
               hostname={site.hostname}

@@ -106,6 +106,15 @@ export default defineBackground(() => {
     .setPanelBehavior({ openPanelOnActionClick: true })
     .catch((error: unknown) => console.error('Drip: setPanelBehavior failed', error));
 
+  browser.commands.onCommand.addListener((command, tab) => {
+    if (command !== 'open-panel' || tab?.windowId === undefined) return;
+    // Must be called straight away: Chrome only allows opening the panel
+    // inside the user gesture that the shortcut provides.
+    browser.sidePanel.open({ windowId: tab.windowId }).catch((error: unknown) => {
+      console.error('Drip: could not open the side panel', error);
+    });
+  });
+
   browser.runtime.onConnect.addListener((port) => {
     // Only Drip's own pages may spend the user's API key. Content scripts
     // share the extension id, so also require an extension-page URL.

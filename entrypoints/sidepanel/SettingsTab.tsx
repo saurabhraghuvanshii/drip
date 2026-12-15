@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { checkSettings, DEFAULT_BASE_URL } from '@/lib/llm';
-import { saveSettings } from '@/lib/storage';
+import { saveSettings, type PanelTheme } from '@/lib/storage';
 import type { Settings } from '@/lib/types';
 
 // Fill-ins for common OpenAI-compatible endpoints. Model names change often,
@@ -15,7 +15,17 @@ const PRESETS: ReadonlyArray<readonly [string, string]> = [
   ['Ollama (local)', 'http://localhost:11434/v1'],
 ];
 
-export function SettingsTab(props: { settings: Settings | null }) {
+const THEMES: ReadonlyArray<readonly [PanelTheme, string]> = [
+  ['auto', 'Auto'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
+
+export function SettingsTab(props: {
+  settings: Settings | null;
+  theme: PanelTheme;
+  onTheme: (theme: PanelTheme) => void;
+}) {
   const [draft, setDraft] = useState<Settings>(
     props.settings ?? { baseUrl: DEFAULT_BASE_URL, model: '', apiKey: '' },
   );
@@ -43,6 +53,27 @@ export function SettingsTab(props: { settings: Settings | null }) {
 
   return (
     <div className="tab settings">
+      <h2 className="settings-heading">Appearance</h2>
+      <div className="field">
+        <span>Panel theme</span>
+        <div className="segmented" role="radiogroup" aria-label="Panel theme">
+          {THEMES.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={props.theme === id}
+              className={props.theme === id ? 'active' : ''}
+              onClick={() => props.onTheme(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="muted small">Auto follows Chrome's light or dark mode.</span>
+      </div>
+
+      <h2 className="settings-heading">AI</h2>
       <p className="muted small">Any OpenAI-compatible chat API works.</p>
       <div className="chips">
         {PRESETS.map(([name, url]) => (

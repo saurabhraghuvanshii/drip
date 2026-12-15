@@ -10,6 +10,7 @@ import { RulesTab } from './RulesTab';
 import { SettingsTab } from './SettingsTab';
 import { useActiveSite } from './useActiveSite';
 import { usePreview } from './usePreview';
+import { useTheme } from './theme';
 import { useSettings } from './useSettings';
 import { useSiteRules } from './useSiteRules';
 
@@ -30,6 +31,7 @@ export function App() {
   const preview = usePreview(hostname ? active.tabId : null, active.pageKey);
   const { settings, loaded: settingsLoaded } = useSettings();
   const [tab, setTab] = useState<Tab>('ai');
+  const [theme, setTheme] = useTheme();
 
   // Settings and the all-sites list are global, so they stay reachable on
   // pages Drip cannot style.
@@ -40,14 +42,22 @@ export function App() {
   return (
     <main className="app">
       <header className="header">
-        <h1>Drip</h1>
+        <h1>
+          <img src="/icon/32.png" alt="" width={18} height={18} className="logo" />
+          Drip
+        </h1>
         {hostname && (
           <span className="host" title={hostname}>
             {hostname}
           </span>
         )}
       </header>
-      {!active.site.ok && <p className="notice">{active.site.reason}</p>}
+      {!active.site.ok && active.pageKey !== null && (
+        <div className="notice">
+          <p>{active.site.reason}</p>
+          <p className="muted small">Open a normal website to restyle it. Saved sites are still in Rules.</p>
+        </div>
+      )}
       {hostname && paused && (
         <p className="notice paused">
           Drip is switched off for this site.{' '}
@@ -79,7 +89,7 @@ export function App() {
         <RulesTab site={null} sendPreview={preview.send} onOpenDesign={() => setTab('design')} />
       ) : shown === 'settings' ? (
         settingsLoaded ? (
-          <SettingsTab settings={settings} />
+          <SettingsTab settings={settings} theme={theme} onTheme={setTheme} />
         ) : (
           <p className="muted">Loading…</p>
         )

@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #ffffff;
   --fg: #1b1b1f;
   --muted: #6b6b76;
@@ -13,8 +13,12 @@
   line-height: 1.4;
 }
 
+/* data-theme is set from the Theme setting: "auto" leaves it unset and
+   follows Chrome, "light" and "dark" force one. The dark palette is listed
+   twice because a media query cannot be combined with an attribute match. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
     --bg: #17171b;
     --fg: #ececf1;
     --muted: #9a9aa6;
@@ -26,14 +30,31 @@
   }
 }
 
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #17171b;
+  --fg: #ececf1;
+  --muted: #9a9aa6;
+  --line: #2d2d34;
+  --panel: #1f1f25;
+  --accent: #a78bfa;
+  --accent-fg: #17171b;
+  --danger: #ef5350;
+}
+
 * {
   box-sizing: border-box;
 }
 
+/* Chrome gives extension pages a default body font at 75% size; set the
+   panel's own font here so text is not shrunk to under 10px. */
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 button,
@@ -576,4 +597,47 @@ h1 {
 .import-export {
   border-top: 1px solid var(--line);
   padding-top: 10px;
+}
+
+.settings-heading {
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+.settings-heading:not(:first-child) {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logo {
+  display: block;
+}
+
+.header {
+  align-items: center;
+}
+
+.notice p,
+.empty p {
+  margin: 0;
+}
+
+.notice .muted {
+  margin-top: 4px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  text-align: center;
 }

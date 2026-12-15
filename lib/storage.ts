@@ -248,3 +248,26 @@ export async function saveSettings(settings: Settings): Promise<void> {
   await checkLimit([SETTINGS_KEY.replace(/^local:/, '')], [entryBytes('settings', value)]);
   await storage.setItem(SETTINGS_KEY, value);
 }
+
+// Panel preferences. Not secret, but kept in storage.local with the rest.
+export type PanelTheme = 'auto' | 'light' | 'dark';
+const THEME_KEY = 'local:theme';
+
+export function isPanelTheme(value: unknown): value is PanelTheme {
+  return value === 'auto' || value === 'light' || value === 'dark';
+}
+
+export async function getTheme(): Promise<PanelTheme> {
+  const value = await storage.getItem<string>(THEME_KEY);
+  return isPanelTheme(value) ? value : 'auto';
+}
+
+export function watchTheme(onChange: (theme: PanelTheme) => void): () => void {
+  return storage.watch<string>(THEME_KEY, (value) => onChange(isPanelTheme(value) ? value : 'auto'));
+}
+
+/** Tiny and only ever shrinks or replaces itself, so not counted against the cap. */
+export async function saveTheme(theme: PanelTheme): Promise<void> {
+  if (theme === 'auto') await storage.removeItem(THEME_KEY);
+  else await storage.setItem(THEME_KEY, theme);
+}

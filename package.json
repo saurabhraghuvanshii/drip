@@ -2,7 +2,7 @@
   "name": "drip",
   "version": "0.0.1",
   "private": true,
-  "description": "Restyle any website with an AI prompt.",
+  "description": "Restyle any website: AI prompts, themes, fonts, GIFs and your own CSS, saved per site.",
   "type": "module",
   "scripts": {
     "dev": "wxt",

@@ -48,7 +48,10 @@ export function AllSites(props: { currentHost: string | null }) {
     <div className="all-sites">
       {error && <p className="error">{error}</p>}
       {sites.length === 0 ? (
-        <p className="muted">No site has been changed yet.</p>
+        <div className="empty">
+          <p>No site has been changed yet.</p>
+          <p className="muted small">Restyle a page with the AI, Design or CSS tab and it will be listed here.</p>
+        </div>
       ) : (
         <ul className="sites">
           {sites.map((site) => {
