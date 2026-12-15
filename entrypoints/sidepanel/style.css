@@ -641,3 +641,49 @@ h1 {
   border-radius: 8px;
   text-align: center;
 }
+
+.target-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.target-chip code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+
+button.link.active {
+  font-weight: 600;
+}
+
+.regenerate,
+.theme-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.theme-preview {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.rule-date code {
+  font-size: 11px;
+}

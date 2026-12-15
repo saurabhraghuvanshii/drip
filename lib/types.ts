@@ -10,10 +10,14 @@ export type Rule = {
   createdAt: number;
   /** Present only on the site's visual-design rule. */
   design?: Design;
+  /** Selector of the element the user picked when asking the AI, if any; reused by Regenerate. */
+  target?: string;
 };
 
 export type Settings = {
   baseUrl: string;
   model: string;
   apiKey: string;
+  /** Attach a screenshot of the visible page to AI requests (vision models only). Off unless chosen. */
+  sendScreenshot?: boolean;
 };

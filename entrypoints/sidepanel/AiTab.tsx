@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { sanitizeCss } from '@/lib/css-sanitize';
-import { extractCss } from '@/lib/llm';
-import type { PanelToPage } from '@/lib/messages';
-import { existingCssFor } from '@/lib/rules';
+import type { PageToPanel, PanelToPage, PickedTarget } from '@/lib/messages';
 import { deleteRule, saveNewRule } from '@/lib/storage';
 import type { Rule } from '@/lib/types';
 
-import { startGenerate, type GenerateHandle } from './generate';
-import { requestSummary } from './PageOutline';
+import { askModel, type AskHandle } from './askModel';
 import type { PreviewStatus } from './usePreview';
 
 type Request =
@@ -18,7 +14,7 @@ type Request =
   | { step: 'error'; message: string; openSettings: boolean; raw?: string };
 
 /** The model's latest answer, previewed on the page until kept or discarded. */
-type Suggestion = { prompt: string; css: string };
+type Suggestion = { prompt: string; css: string; target?: string };
 
 const EXAMPLES = ['Make this page dark mode', 'Bigger text and a calmer font', 'Hide the sidebar and ads'];
 
@@ -40,15 +36,19 @@ export function AiTab(props: {
   onOpenSettings: () => void;
   previewStatus: PreviewStatus;
   sendPreview: (message: PanelToPage) => void;
+  subscribe: (listener: (message: PageToPanel) => void) => () => void;
+  screenshot: boolean;
 }) {
-  const { hostname, tabId, rules, previewStatus, sendPreview } = props;
+  const { hostname, tabId, rules, previewStatus, sendPreview, subscribe } = props;
+  const [target, setTarget] = useState<PickedTarget | null>(null);
+  const [picking, setPicking] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [request, setRequest] = useState<Request>({ step: 'idle' });
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const [kept, setKept] = useState<{ ruleId: string; prompt: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const handle = useRef<GenerateHandle | null>(null);
+  const handle = useRef<AskHandle | null>(null);
   const seconds = useSecondsSince(request.step === 'asking' ? request.since : null);
 
   // Leaving the site or closing the panel cancels a request in flight.
@@ -65,49 +65,59 @@ export function AiTab(props: {
     // previewStatus: re-send after the page (re)connects, e.g. on reload.
   }, [suggestion, showOriginal, sendPreview, previewStatus]);
 
-  const busy = request.step === 'reading' || request.step === 'asking';
+  useEffect(
+    () =>
+      subscribe((message) => {
+        if (message.type === 'picked') {
+          setTarget({ selector: message.selector, label: message.label, outline: message.outline });
+          setPicking(false);
+        } else if (message.type === 'pick-cancelled') {
+          setPicking(false);
+        }
+      }),
+    [subscribe],
+  );
+  // A reload or a dropped connection ends picking on the page side.
+  useEffect(() => {
+    if (previewStatus !== 'ready') setPicking(false);
+  }, [previewStatus]);
 
-  const run = async (asked: string) => {
-    if (!asked || tabId === null) return;
-    setKept(null);
-    setRequest({ step: 'reading' });
-    const outline = await requestSummary(tabId);
-    if (!outline.ok) {
-      setRequest({ step: 'error', message: outline.reason, openSettings: false });
+  const onPick = () => {
+    if (picking) {
+      sendPreview({ type: 'pick-cancel' });
+      setPicking(false);
       return;
     }
+    setPicking(true);
+    sendPreview({ type: 'pick-start' });
+  };
 
-    setRequest({ step: 'asking', since: Date.now() });
-    const current = startGenerate({
+  const busy = request.step === 'reading' || request.step === 'asking';
+
+  const run = async (asked: string, pinned?: PickedTarget | string) => {
+    if (!asked || tabId === null) return;
+    setKept(null);
+    const current = askModel({
       hostname,
+      tabId,
       prompt: asked,
-      outline: outline.text,
       // Saved rules only: a suggestion still being previewed is not part of the site yet.
-      existingCss: existingCssFor(rules),
+      rules,
+      target: pinned,
+      screenshot: props.screenshot,
+      onPhase: (phase) => setRequest(phase === 'reading' ? { step: 'reading' } : { step: 'asking', since: Date.now() }),
     });
     handle.current = current;
-    const reply = await current.result;
+    const result = await current.result;
     if (handle.current !== current) return;
     handle.current = null;
 
-    if (reply.type === 'error') {
-      const openSettings = reply.kind === 'settings' || reply.kind === 'auth' || reply.kind === 'not-found';
-      setRequest({ step: 'error', message: reply.message, openSettings });
-      return;
-    }
-    // Model output is untrusted: it goes through the same gate as everything else.
-    const checked = sanitizeCss(extractCss(reply.text));
-    if (!checked.ok) {
-      setRequest({
-        step: 'error',
-        message: `The model's CSS was rejected: ${checked.reason}`,
-        openSettings: false,
-        raw: reply.text,
-      });
+    if (!result.ok) {
+      setRequest({ step: 'error', message: result.message, openSettings: result.openSettings, raw: result.raw });
       return;
     }
     setShowOriginal(false);
-    setSuggestion({ prompt: asked, css: checked.css });
+    setSuggestion({ prompt: asked, css: result.css, target: result.target });
     setRequest({ step: 'idle' });
   };
 
@@ -121,7 +131,7 @@ export function AiTab(props: {
     if (!suggestion) return;
     setSaving(true);
     try {
-      const ruleId = await saveNewRule(hostname, suggestion.prompt, suggestion.css);
+      const ruleId = await saveNewRule(hostname, suggestion.prompt, suggestion.css, suggestion.target);
       // Cleared only after saving, so the page never flashes back to the original.
       setSuggestion(null);
       setKept({ ruleId, prompt: suggestion.prompt });
@@ -170,13 +180,34 @@ export function AiTab(props: {
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !busy) void run(prompt.trim());
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !busy) void run(prompt.trim(), target ?? undefined);
           }}
           placeholder="Make this page dark mode, and hide the right sidebar"
           rows={4}
           disabled={busy}
         />
       </label>
+      <div className="target-row">
+        {target ? (
+          <span className="target-chip" title={target.selector}>
+            Only: <code>{target.label}</code>
+            <button type="button" className="link" aria-label="Clear picked element" onClick={() => setTarget(null)}>
+              ✕
+            </button>
+          </span>
+        ) : (
+          <span className="muted small">Applies to the whole page.</span>
+        )}
+        <button
+          type="button"
+          className={picking ? 'link active' : 'link'}
+          onClick={onPick}
+          disabled={busy || previewStatus !== 'ready'}
+        >
+          {picking ? 'Picking… (↑ parent, Esc to stop)' : target ? 'Pick another' : 'Pick an element'}
+        </button>
+      </div>
+      {props.screenshot && <p className="muted small">A screenshot of the visible page is sent with the request.</p>}
       {prompt === '' && !busy && !suggestion && (
         <div className="chips">
           {EXAMPLES.map((example) => (
@@ -190,7 +221,7 @@ export function AiTab(props: {
         <button
           type="button"
           className={suggestion ? '' : 'primary'}
-          onClick={() => void run(prompt.trim())}
+          onClick={() => void run(prompt.trim(), target ?? undefined)}
           disabled={busy || prompt.trim() === '' || tabId === null}
         >
           {request.step === 'reading'
@@ -254,7 +285,7 @@ export function AiTab(props: {
             <button type="button" onClick={onDiscard} disabled={saving || busy}>
               Discard
             </button>
-            <button type="button" onClick={() => void run(suggestion.prompt)} disabled={saving || busy}>
+            <button type="button" onClick={() => void run(suggestion.prompt, suggestion.target)} disabled={saving || busy}>
               Retry
             </button>
             <label className="compare">

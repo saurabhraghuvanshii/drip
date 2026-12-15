@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { isPageToPanel, PREVIEW_PORT, type PanelToPage } from '@/lib/messages';
+import { isPageToPanel, PREVIEW_PORT, type PageToPanel, type PanelToPage } from '@/lib/messages';
 
 export type PreviewStatus = 'connecting' | 'ready' | 'unavailable';
 
@@ -13,6 +13,7 @@ type Port = ReturnType<typeof browser.tabs.connect>;
  */
 export function usePreview(tabId: number | null, pageKey: string | null) {
   const portRef = useRef<Port | null>(null);
+  const listeners = useRef(new Set<(message: PageToPanel) => void>());
   const [status, setStatus] = useState<PreviewStatus>('connecting');
 
   useEffect(() => {
@@ -27,7 +28,9 @@ export function usePreview(tabId: number | null, pageKey: string | null) {
     }
     portRef.current = port;
     port.onMessage.addListener((message: unknown) => {
-      if (isPageToPanel(message)) setStatus('ready');
+      if (!isPageToPanel(message)) return;
+      if (message.type === 'ready') setStatus('ready');
+      else for (const listener of listeners.current) listener(message);
     });
     port.onDisconnect.addListener(() => {
       // Reading lastError marks it handled; it is set when no content script answered.
@@ -49,5 +52,13 @@ export function usePreview(tabId: number | null, pageKey: string | null) {
     }
   }, []);
 
-  return { status, send };
+  /** Listen for page events such as a picked element. Returns the unsubscribe. */
+  const subscribe = useCallback((listener: (message: PageToPanel) => void) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
+
+  return { status, send, subscribe };
 }

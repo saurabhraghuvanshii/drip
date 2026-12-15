@@ -109,6 +109,8 @@ export function App() {
               onOpenSettings={() => setTab('settings')}
               previewStatus={preview.status}
               sendPreview={preview.send}
+              subscribe={preview.subscribe}
+              screenshot={settings?.sendScreenshot === true}
             />
           </div>
           <div hidden={shown !== 'design'}>
@@ -126,6 +128,11 @@ export function App() {
               site={{ hostname, rules, paused }}
               sendPreview={preview.send}
               onOpenDesign={() => setTab('design')}
+              ai={
+                checkSettings(settings).ok && active.tabId !== null
+                  ? { tabId: active.tabId, screenshot: settings?.sendScreenshot === true }
+                  : undefined
+              }
             />
           )}
         </>

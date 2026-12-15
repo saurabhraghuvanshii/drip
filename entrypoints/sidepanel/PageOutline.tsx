@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { isSummaryResponse, type SummaryRequest, type SummaryResponse } from '@/lib/messages';
 
 /** Ask the page's content script for its outline. */
-export async function requestSummary(tabId: number): Promise<SummaryResponse> {
-  const request: SummaryRequest = { type: 'get-summary' };
+export async function requestSummary(tabId: number, target?: string): Promise<SummaryResponse> {
+  const request: SummaryRequest = target === undefined ? { type: 'get-summary' } : { type: 'get-summary', target };
   try {
     const reply: unknown = await browser.tabs.sendMessage(tabId, request);
     if (isSummaryResponse(reply)) return reply;

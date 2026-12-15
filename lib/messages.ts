@@ -16,20 +16,30 @@ export type PreviewSlot = (typeof PREVIEW_SLOTS)[number];
 
 export type PanelToPage =
   | { type: 'preview'; slot: PreviewSlot; replacesRuleId: string | null; css: string }
-  | { type: 'clear-preview'; slot: PreviewSlot };
+  | { type: 'clear-preview'; slot: PreviewSlot }
+  | { type: 'pick-start' }
+  | { type: 'pick-cancel' };
 
 function isPreviewSlot(value: unknown): value is PreviewSlot {
   return PREVIEW_SLOTS.some((slot) => slot === value);
 }
 
-export type PageToPanel = { type: 'ready' };
+/** An element the user picked on the page: a selector and an outline of its insides. */
+export type PickedTarget = { selector: string; label: string; outline: string };
+
+export type PageToPanel =
+  | { type: 'ready' }
+  | ({ type: 'picked' } & PickedTarget)
+  | { type: 'pick-cancelled' };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
 export function isPanelToPage(value: unknown): value is PanelToPage {
-  if (!isRecord(value) || !isPreviewSlot(value.slot)) return false;
+  if (!isRecord(value)) return false;
+  if (value.type === 'pick-start' || value.type === 'pick-cancel') return true;
+  if (!isPreviewSlot(value.slot)) return false;
   if (value.type === 'clear-preview') return true;
   return (
     value.type === 'preview' &&
@@ -39,19 +49,35 @@ export function isPanelToPage(value: unknown): value is PanelToPage {
 }
 
 export function isPageToPanel(value: unknown): value is PageToPanel {
-  return isRecord(value) && value.type === 'ready';
+  if (!isRecord(value)) return false;
+  if (value.type === 'ready' || value.type === 'pick-cancelled') return true;
+  return (
+    value.type === 'picked' &&
+    typeof value.selector === 'string' &&
+    typeof value.label === 'string' &&
+    typeof value.outline === 'string'
+  );
 }
 
 // One-off request from the panel for the page outline (M2). Kept separate
 // from the preview port: it needs a reply and must work with no preview open.
-export type SummaryRequest = { type: 'get-summary' };
+/** `target`: also outline the element matching this selector (Regenerate of a picked rule). */
+export type SummaryRequest = { type: 'get-summary'; target?: string };
 
 export type SummaryResponse =
-  | { ok: true; text: string; tokens: number; depth: number; truncated: boolean }
+  | {
+      ok: true;
+      text: string;
+      tokens: number;
+      depth: number;
+      truncated: boolean;
+      /** Outline of `target`, or null when it asked for one that is no longer on the page. */
+      targetOutline?: string | null;
+    }
   | { ok: false; reason: string };
 
 export function isSummaryRequest(value: unknown): value is SummaryRequest {
-  return isRecord(value) && value.type === 'get-summary';
+  return isRecord(value) && value.type === 'get-summary' && (value.target === undefined || typeof value.target === 'string');
 }
 
 export function isSummaryResponse(value: unknown): value is SummaryResponse {
@@ -62,7 +88,8 @@ export function isSummaryResponse(value: unknown): value is SummaryResponse {
     typeof value.text === 'string' &&
     typeof value.tokens === 'number' &&
     typeof value.depth === 'number' &&
-    typeof value.truncated === 'boolean'
+    typeof value.truncated === 'boolean' &&
+    (value.targetOutline === undefined || value.targetOutline === null || typeof value.targetOutline === 'string')
   );
 }
 
@@ -78,6 +105,10 @@ export type GenerateRequest = {
   prompt: string;
   outline: string;
   existingCss: string;
+  /** The element the user picked, if any. */
+  target?: { selector: string; outline: string };
+  /** JPEG data URL of the visible page, when screenshots are switched on. */
+  image?: string;
 };
 
 export type PanelToWorker = GenerateRequest | { type: 'ping' };
@@ -102,7 +133,10 @@ export function isPanelToWorker(value: unknown): value is PanelToWorker {
     typeof value.hostname === 'string' &&
     typeof value.prompt === 'string' &&
     typeof value.outline === 'string' &&
-    typeof value.existingCss === 'string'
+    typeof value.existingCss === 'string' &&
+    (value.target === undefined ||
+      (isRecord(value.target) && typeof value.target.selector === 'string' && typeof value.target.outline === 'string')) &&
+    (value.image === undefined || (typeof value.image === 'string' && value.image.startsWith('data:image/')))
   );
 }
 

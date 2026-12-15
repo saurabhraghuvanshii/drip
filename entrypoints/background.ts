@@ -10,6 +10,8 @@ import { getSettings } from '@/lib/storage';
 
 /** Long enough for slow reasoning models, short enough that a hung request ends. */
 const REQUEST_TIMEOUT_MS = 120_000;
+/** A downscaled JPEG is well under this; anything bigger is not ours. */
+const MAX_IMAGE_CHARS = 4_000_000;
 
 type Port = ReturnType<typeof browser.runtime.connect>;
 
@@ -34,7 +36,10 @@ async function generate(request: GenerateRequest, signal: AbortSignal): Promise<
   if (!check.ok || !settings) throw new GenerateError('settings', check.ok ? 'Settings are missing.' : check.reason);
 
   const apiKey = settings.apiKey.trim();
-  const body = buildRequestBody(settings.model, buildMessages(request));
+  // Screenshots leave the machine only when the user switched them on, and only small ones.
+  const image =
+    settings.sendScreenshot && request.image && request.image.length <= MAX_IMAGE_CHARS ? request.image : undefined;
+  const body = buildRequestBody(settings.model, buildMessages({ ...request, image }));
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
@@ -60,7 +65,7 @@ async function generate(request: GenerateRequest, signal: AbortSignal): Promise<
 
   const text = await response.text();
   if (!response.ok) {
-    const described = describeHttpError(response.status, text);
+    const described = describeHttpError(response.status, text, image !== undefined);
     throw new GenerateError(described.kind, redact(described.message, apiKey));
   }
   let json: unknown;

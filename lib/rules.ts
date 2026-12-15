@@ -4,6 +4,13 @@ import type { Rule } from './types';
 // Pure helpers over one site's rule list. They never mutate their input.
 
 export const DESIGN_LABEL = 'Visual design';
+/** Label of rules written by hand in the CSS tab. */
+export const MANUAL_LABEL = 'Manual CSS';
+
+/** Rules made from an AI request, whose prompt can be replayed by Regenerate. */
+export function canRegenerate(rule: Rule): boolean {
+  return !rule.design && rule.prompt !== MANUAL_LABEL && rule.prompt.trim() !== '';
+}
 
 export function createRule(prompt: string, css: string, now: number, id: string): Rule {
   return { id, prompt, css, enabled: true, createdAt: now };

@@ -90,7 +90,10 @@ function readRule(value: unknown, assets: unknown): Rule | null {
   }
   const checked = sanitizeCss(css);
   if (!checked.ok) return null;
-  return { id, prompt, css: checked.css, enabled, createdAt: created };
+  const rule: Rule = { id, prompt, css: checked.css, enabled, createdAt: created };
+  // Only used with querySelector and shown as text, never injected as CSS.
+  if (typeof value.target === 'string' && value.target.length <= 500) rule.target = value.target;
+  return rule;
 }
 
 export type ParsedImport = {
@@ -170,4 +173,70 @@ export function mergeSite(existing: Rule[], existingAssets: SiteAssets, imported
     added += 1;
   }
   return { rules, assets, added, skipped };
+}
+
+// A theme is one rule (CSS or a visual design) without any site attached, so
+// it can be shared and applied to any site. Same validation as full exports.
+export const THEME_FORMAT = 'drip-theme';
+
+export type ThemeFile = {
+  format: typeof THEME_FORMAT;
+  version: typeof EXPORT_VERSION;
+  exportedAt: string;
+  name: string;
+  /** No id, site or picked element: those only mean something on the original site. */
+  rule: { prompt: string; css: string; design?: Design };
+  assets?: DesignAssets;
+};
+
+/** `rule` here has its files merged in (design dataUrls filled). */
+export function buildThemeFile(rule: Rule, now: Date): ThemeFile {
+  const file: ThemeFile = {
+    format: THEME_FORMAT,
+    version: EXPORT_VERSION,
+    exportedAt: now.toISOString(),
+    name: rule.prompt,
+    rule: { prompt: rule.prompt, css: rule.css },
+  };
+  if (rule.design) {
+    const split = splitAssets(rule.design);
+    file.rule.design = split.design;
+    if (Object.keys(split.assets).length > 0) file.assets = split.assets;
+  }
+  return file;
+}
+
+export function themeFileName(rule: Rule): string {
+  const slug = rule.prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'theme';
+  return `drip-theme-${slug}.json`;
+}
+
+/** A theme ready to preview and apply; `rule.id` is a placeholder until applied. */
+export type ParsedTheme = { name: string; rule: Rule };
+
+export type DripFile =
+  | { ok: true; kind: 'sites'; value: ParsedImport }
+  | { ok: true; kind: 'theme'; value: ParsedTheme }
+  | { ok: false; reason: string };
+
+/** Read either kind of Drip file. */
+export function parseDripFile(text: string): DripFile {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'That file is not valid JSON.' };
+  }
+  if (isRecord(json) && json.format === THEME_FORMAT) {
+    if (json.version !== EXPORT_VERSION) return { ok: false, reason: 'That theme is from a newer version of Drip.' };
+    const raw = json.rule;
+    const rule = isRecord(raw)
+      ? readRule({ ...raw, id: 'theme', enabled: true, createdAt: Date.now() }, json.assets)
+      : null;
+    if (!rule) return { ok: false, reason: 'That theme is broken or unsafe, so it was not loaded.' };
+    const name = typeof json.name === 'string' && json.name.trim() ? json.name.trim().slice(0, 120) : rule.prompt;
+    return { ok: true, kind: 'theme', value: { name, rule } };
+  }
+  const sites = parseImport(text);
+  return sites.ok ? { ok: true, kind: 'sites', value: sites.value } : sites;
 }

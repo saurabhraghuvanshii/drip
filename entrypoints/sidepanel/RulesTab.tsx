@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 
+import { buildThemeFile, themeFileName, type ParsedTheme } from '@/lib/export';
 import type { PanelToPage } from '@/lib/messages';
 import { getStorageUsage, setSitePaused } from '@/lib/storage';
 import type { Rule } from '@/lib/types';
 
 import { AllSites } from './AllSites';
-import { ImportExport } from './ImportExport';
+import { downloadJson, ImportExport } from './ImportExport';
 import { RuleList } from './RuleList';
+import { ThemePreview } from './ThemePreview';
 
 function formatMb(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -19,10 +21,13 @@ export function RulesTab(props: {
   site: { hostname: string; rules: Rule[]; paused: boolean } | null;
   sendPreview: (message: PanelToPage) => void;
   onOpenDesign: () => void;
+  ai?: { tabId: number; screenshot: boolean };
 }) {
   const { site } = props;
   const [view, setView] = useState<View>(site ? 'site' : 'all');
   const [error, setError] = useState<string | null>(null);
+  const [theme, setTheme] = useState<ParsedTheme | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const shown: View = site ? view : 'all';
 
@@ -86,9 +91,34 @@ export function RulesTab(props: {
               sendPreview={props.sendPreview}
               onOpenDesign={props.onOpenDesign}
               onError={setError}
+              ai={props.ai}
+              onShare={(rule) => {
+                downloadJson(buildThemeFile(rule, new Date()), themeFileName(rule));
+                setNote(`Saved “${rule.prompt}” as a theme file. Import it on any site from Rules → This site.`);
+              }}
             />
           )}
-          <ImportExport hostname={site.hostname} />
+          {note && <p className="muted small">{note}</p>}
+          {theme ? (
+            <ThemePreview
+              hostname={site.hostname}
+              theme={theme}
+              rules={site.rules}
+              sendPreview={props.sendPreview}
+              onDone={(message) => {
+                setTheme(null);
+                setNote(message);
+              }}
+            />
+          ) : (
+            <ImportExport
+              hostname={site.hostname}
+              onTheme={(t) => {
+                setNote(null);
+                setTheme(t);
+              }}
+            />
+          )}
         </>
       ) : (
         <AllSites currentHost={site?.hostname ?? null} />

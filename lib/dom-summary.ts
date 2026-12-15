@@ -156,6 +156,11 @@ function describe(el: Element, scope: ReadonlySet<string>): { label: string; sig
   return { label, signature, plain };
 }
 
+/** Selector-like name of one element, e.g. `nav#top.menu[role="navigation"]`. */
+export function describeElement(el: Element): string {
+  return describe(el, new Set()).label;
+}
+
 /** Computed-style check, for the real page. */
 export function isHiddenByStyle(el: Element): boolean {
   if (el.hasAttribute('hidden')) return true;
@@ -265,6 +270,12 @@ export function renderSummary(tree: SummaryNode, header: string, maxChars = SUMM
 
   const text = `${header}\n${lines.join('\n')}`;
   return { text, tokens: Math.ceil(text.length / 4), depth, truncated };
+}
+
+/** Outline of one element's subtree, for a picked target. */
+export function summarizeElement(el: Element, maxChars = 6_000, options: SummaryOptions = {}): string {
+  const tree = buildSummaryTree(el, options.isHidden);
+  return renderSummary(tree, '', maxChars).text.replace(/^\n/, '');
 }
 
 /** Summarise a document. Only origin and path go in the header: queries can hold tokens. */

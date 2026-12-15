@@ -1,7 +1,9 @@
 import type { SiteAssets } from '@/lib/design-assets';
 import { withAssets } from '@/lib/design-assets';
 import { GUARD_TIMEOUT_MS, guardCss, HINT_KEY, hintFor, parseHint } from '@/lib/flash-guard';
-import { summarizePage } from '@/lib/dom-summary';
+import { describeElement, summarizeElement, summarizePage } from '@/lib/dom-summary';
+import { startPicker } from '@/lib/picker';
+import { selectorFor } from '@/lib/selector';
 import {
   isPanelToPage,
   PREVIEW_SLOTS,
@@ -46,6 +48,16 @@ function installFlashGuard(): () => void {
   const remove = () => guard.remove();
   setTimeout(remove, GUARD_TIMEOUT_MS);
   return remove;
+}
+
+/** Outline of the element a saved rule targets, or null if it is gone from the page. */
+function outlineOf(selector: string): string | null {
+  try {
+    const el = document.querySelector(selector);
+    return el ? summarizeElement(el) : null;
+  } catch {
+    return null;
+  }
 }
 
 export default defineContentScript({
@@ -120,6 +132,7 @@ export default defineContentScript({
       let response: SummaryResponse;
       try {
         response = { ok: true, ...summarizePage(document) };
+        if (message.target !== undefined) response.targetOutline = outlineOf(message.target);
       } catch (error: unknown) {
         console.warn('Drip: could not summarise the page', error);
         response = { ok: false, reason: 'Could not read this page.' };
@@ -127,10 +140,45 @@ export default defineContentScript({
       sendResponse(response);
     });
 
+    // At most one picker at a time, owned by the panel that started it.
+    let picking: { stop: () => void; owner: object } | null = null;
+    const stopPicking = (owner?: object) => {
+      if (!picking || (owner && picking.owner !== owner)) return;
+      picking.stop();
+      picking = null;
+    };
+
     browser.runtime.onConnect.addListener((port) => {
       if (port.name !== PREVIEW_PORT || port.sender?.id !== browser.runtime.id) return;
+      const post = (message: PageToPanel) => {
+        try {
+          port.postMessage(message);
+        } catch {
+          // Panel went away.
+        }
+      };
       port.onMessage.addListener((message: unknown) => {
         if (!isPanelToPage(message)) return;
+        if (message.type === 'pick-start') {
+          stopPicking();
+          const stop = startPicker(document, {
+            describe: describeElement,
+            onPick: (el) => {
+              picking = null;
+              post({ type: 'picked', selector: selectorFor(el), label: describeElement(el), outline: summarizeElement(el) });
+            },
+            onCancel: () => {
+              picking = null;
+              post({ type: 'pick-cancelled' });
+            },
+          });
+          picking = { stop, owner: port };
+          return;
+        }
+        if (message.type === 'pick-cancel') {
+          stopPicking(port);
+          return;
+        }
         if (message.type === 'preview') {
           const preview = { slot: message.slot, replacesRuleId: message.replacesRuleId, css: message.css };
           previews.set(message.slot, { preview, owner: port });
@@ -141,11 +189,11 @@ export default defineContentScript({
         render();
       });
       port.onDisconnect.addListener(() => {
+        stopPicking(port);
         for (const [slot, entry] of previews) if (entry.owner === port) previews.delete(slot);
         render();
       });
-      const ready: PageToPanel = { type: 'ready' };
-      port.postMessage(ready);
+      post({ type: 'ready' });
     });
   },
 });

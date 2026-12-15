@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
 import { sanitizeCss } from '@/lib/css-sanitize';
+import { MANUAL_LABEL } from '@/lib/rules';
 import { saveNewRule } from '@/lib/storage';
 
 import { PageOutline } from './PageOutline';
 
-const MANUAL_LABEL = 'Manual CSS';
 
 export function CssTab(props: { hostname: string; tabId: number | null }) {
   const [css, setCss] = useState('');

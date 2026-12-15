@@ -123,13 +123,25 @@ export function SettingsTab(props: {
           </button>
         </div>
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={draft.sendScreenshot === true}
+          onChange={(e) => set({ sendScreenshot: e.target.checked })}
+        />
+        Send a screenshot of the visible page with each request
+      </label>
+      <p className="muted small">
+        Helps vision models (GPT-4o, Claude, Gemini) see the current look. Everything visible on the page, including
+        private text, goes to your API provider. Models that cannot read images will return an error.
+      </p>
       <button type="button" className="primary" onClick={() => void onSave()}>
         Save settings
       </button>
       {status && <p className={status.ok ? 'muted' : 'error'}>{status.text}</p>}
       <p className="muted small">
         The key is stored only in this browser and is sent only to the API address above, together with your request, an
-        outline of the page and this site's saved CSS.
+        outline of the page and this site's saved CSS (plus a screenshot, if switched on above).
       </p>
     </div>
   );

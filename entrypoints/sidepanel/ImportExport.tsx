@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 
-import { exportFileName, parseImport, type ExportFile } from '@/lib/export';
+import { exportFileName, parseDripFile, type ParsedTheme } from '@/lib/export';
 import { exportSites, importSites } from '@/lib/storage';
 
 /** Exports can hold many megabytes of GIFs; refuse anything absurd before reading it. */
 const MAX_IMPORT_BYTES = 150 * 1024 * 1024;
 
-function download(file: ExportFile, name: string): void {
-  // A blob link needs no "downloads" permission.
+/** Save JSON as a file. A blob link needs no "downloads" permission. */
+export function downloadJson(file: unknown, name: string): void {
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -22,7 +22,7 @@ function plural(n: number, word: string): string {
 }
 
 /** Export one site (`hostname`) or all sites, and import a Drip file. */
-export function ImportExport(props: { hostname?: string }) {
+export function ImportExport(props: { hostname?: string; onTheme?: (theme: ParsedTheme) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function ImportExport(props: { hostname?: string }) {
         setStatus({ ok: false, text: 'Nothing to export yet.' });
         return;
       }
-      download(file, exportFileName(new Date(), props.hostname));
+      downloadJson(file, exportFileName(new Date(), props.hostname));
       setStatus({ ok: true, text: `Exported ${plural(count, 'site')}. The file never includes your API key.` });
     } catch (e: unknown) {
       setStatus({ ok: false, text: e instanceof Error ? e.message : 'Could not export.' });
@@ -52,9 +52,15 @@ export function ImportExport(props: { hostname?: string }) {
     }
     setBusy(true);
     try {
-      const parsed = parseImport(await file.text());
+      const parsed = parseDripFile(await file.text());
       if (!parsed.ok) {
         setStatus({ ok: false, text: parsed.reason });
+        return;
+      }
+      if (parsed.kind === 'theme') {
+        // A theme belongs to whichever site it is applied to, and is previewed first.
+        if (props.onTheme) props.onTheme(parsed.value);
+        else setStatus({ ok: false, text: 'That is a theme. Open the site you want it on, then import it from Rules → This site.' });
         return;
       }
       const result = await importSites(parsed.value);

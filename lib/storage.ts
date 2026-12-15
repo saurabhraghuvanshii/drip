@@ -113,8 +113,9 @@ async function updateSiteRules(hostname: string, change: (rules: Rule[]) => Rule
 }
 
 /** Returns the new rule's id, so the caller can offer an undo. */
-export async function saveNewRule(hostname: string, prompt: string, css: string): Promise<string> {
-  const rule = createRule(prompt, css, Date.now(), crypto.randomUUID());
+export async function saveNewRule(hostname: string, prompt: string, css: string, target?: string): Promise<string> {
+  const base = createRule(prompt, css, Date.now(), crypto.randomUUID());
+  const rule = target ? { ...base, target } : base;
   await updateSiteRules(hostname, (rules) => addRule(rules, rule));
   return rule.id;
 }
@@ -222,6 +223,15 @@ export async function importSites(parsed: ParsedImport): Promise<ImportSummary> 
   return summary;
 }
 
+/**
+ * Apply a shared theme to a site, after the user previewed it. A CSS theme
+ * becomes a new rule; a visual design replaces the site's design.
+ */
+export async function applyTheme(hostname: string, rule: Rule): Promise<void> {
+  if (rule.design) await saveDesign(hostname, rule.design);
+  else await saveNewRule(hostname, rule.prompt, rule.css);
+}
+
 export async function getStorageUsage(): Promise<{ used: number; quota: number }> {
   const used = await browser.storage.local.getBytesInUse(null);
   return { used, quota: STORAGE_LIMIT_BYTES };
@@ -244,6 +254,7 @@ export async function saveSettings(settings: Settings): Promise<void> {
     baseUrl: settings.baseUrl.trim(),
     model: settings.model.trim(),
     apiKey: settings.apiKey.trim(),
+    sendScreenshot: settings.sendScreenshot === true,
   };
   await checkLimit([SETTINGS_KEY.replace(/^local:/, '')], [entryBytes('settings', value)]);
   await storage.setItem(SETTINGS_KEY, value);

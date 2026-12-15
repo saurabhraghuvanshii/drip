@@ -8,7 +8,10 @@ Restyle any website. Describe a change to an AI, pick a look in the visual desig
 
 ## What it does
 
-- **AI tab.** Type what you want ("dark mode, hide the sidebar"). Drip sends the AI an outline of the page and gets back CSS. The CSS is previewed on the page, and you choose **Keep**, **Discard** or **Retry**. Tick **Original** to compare with the page as it was.
+- **AI tab.**
+  - Type what you want ("dark mode, hide the sidebar"). Drip sends the AI an outline of the page and gets back CSS. The CSS is previewed on the page, and you choose **Keep**, **Discard** or **Retry**. Tick **Original** to compare with the page as it was.
+  - **Pick an element** to change just one part of the page. Hover to highlight, press ↑ to select the surrounding element, click to choose, or press Esc to stop.
+  - Optionally, a screenshot of the page can be sent too, for AI models that can read images.
 - **Design tab.** Visual controls, no AI needed:
   - themes: smart dark, flat dark, light, sepia, high contrast;
   - text colours, fonts (including your installed fonts or an uploaded font file), size and spacing;
@@ -17,6 +20,8 @@ Restyle any website. Describe a change to an AI, pick a look in the visual desig
 - **CSS tab.** Write CSS by hand. It also shows exactly what page outline the AI would receive.
 - **Rules tab.**
   - Every change you kept for this site: switch rules on or off, edit their CSS (previewed live), or delete them.
+  - **Regenerate** re-asks the AI with a rule's original request, for when a site's redesign broke it. You see the new version before you replace the old one.
+  - **Share** saves a single rule or design as a theme file. Anyone can import it on any site, preview it, and apply it.
   - Switch Drip off for a whole site without losing anything.
   - **All sites** lists every site you've changed.
   - Export and import your rules as a JSON file.
@@ -40,6 +45,8 @@ Then in Chrome:
 3. Click **Load unpacked** and choose the `.output/chrome-mv3` folder.
 4. Pin Drip from the puzzle-piece menu if you want its icon in the toolbar.
 
+Drip's extension ID is always `khdhjcihcbofjpijjofodclahdfakjec`, because the manifest includes a public signing key. That means your saved rules and settings survive reloading or reinstalling the unpacked build.
+
 Open the panel by clicking the Drip icon or pressing **Alt+Shift+D**. You can change the shortcut at `chrome://extensions/shortcuts`.
 
 Tabs that were already open before you installed Drip need a reload before Drip can preview on them.
@@ -60,7 +67,9 @@ The Design, CSS and Rules tabs work without any of this.
 - **What goes to the AI:**
   - your request;
   - a short outline of the page: tags, ids, class names, labels and the first few words of text;
-  - the CSS you've already kept for that site.
+  - the CSS you've already kept for that site;
+  - the outline of the element you picked, if you picked one;
+  - a screenshot of the visible page, **only** if you switch that on in Settings. It is off by default, and everything visible on screen, including private text, goes to your AI provider.
 
   Form values and cookies are never read.
 - **Your API key stays in this browser.** It's stored locally, never synced, and sent only to the API address you chose, over https (plain http is allowed only for localhost). Exports never include it.
@@ -73,6 +82,7 @@ The Design, CSS and Rules tabs work without any of this.
 
 - Chrome doesn't let extensions change `chrome://` pages, the Chrome Web Store or the new tab page.
 - Content inside iframes and shadow DOM isn't restyled.
+- Sites with strict security policies (CSP) don't block Drip's styles. We tested `default-src 'none'`, `style-src 'self'` and nonce-only policies.
 - Sites that rename their CSS classes on every release (common on React sites like Instagram or X) can break saved CSS. The AI is told to prefer stable selectors, but some rules may need regenerating.
 - Drip stores at most 100 MB in total, mostly GIFs and fonts, and at most 10 MB per file.
 
@@ -84,6 +94,8 @@ pnpm compile    # type check
 pnpm build      # production build into .output/chrome-mv3
 pnpm zip        # zip for the Chrome Web Store
 ```
+
+Before uploading to the Chrome Web Store, remove the `key` field from `wxt.config.ts`; the store assigns its own ID.
 
 Built with [WXT](https://wxt.dev), React and TypeScript.
 - `entrypoints/` holds the background worker, the content script and the side panel.
