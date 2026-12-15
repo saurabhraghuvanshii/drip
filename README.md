@@ -103,3 +103,7 @@ Built with [WXT](https://wxt.dev), React and TypeScript.
 - `assets/icon.svg` is the source for the icons in `public/icon/`.
 
 See [AGENTS.md](AGENTS.md) for architecture notes and the project's rules.
+
+## License
+
+[MIT](LICENSE)
