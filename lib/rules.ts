@@ -42,3 +42,20 @@ export function ruleCss(rule: Rule): RuleCss {
   // Fill defaults: a design saved by an older version may lack newer options.
   return rule.design ? designToCss(normaliseDesign(rule.design)) : { main: rule.css, assets: '' };
 }
+
+/**
+ * CSS already active on the site, for the model to build on. Each rule is
+ * labelled with what the user asked for; labels are user text, so comment
+ * terminators are removed to keep each one inside its comment.
+ */
+export function existingCssFor(rules: Rule[]): string {
+  return enabledRules(rules)
+    .map((rule) => {
+      const css = ruleCss(rule).main.trim();
+      if (!css) return '';
+      const label = rule.prompt.replace(/\*\//g, '* /').replace(/\s+/g, ' ').slice(0, 120);
+      return `/* ${label} */\n${css}`;
+    })
+    .filter(Boolean)
+    .join('\n\n');
+}

@@ -394,3 +394,51 @@ h1 {
   padding: 8px;
   border-radius: 6px;
 }
+
+.actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.generated-css {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--panel);
+  padding: 8px;
+  border-radius: 6px;
+  margin: 0;
+}
+
+.generated,
+.ai-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings input {
+  width: 100%;
+  min-width: 0;
+}

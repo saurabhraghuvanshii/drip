@@ -43,6 +43,7 @@ Shared logic lives in `lib/`. All storage access goes through `lib/storage.ts`.
 - **Storage layout.** Per site, two keys: `site:<host>` holds the rules (small, read first so styles land before paint) and `assets:<host>` holds inline images and fonts as data URLs (read second). Saved designs keep file data out of the rules; `lib/design-assets.ts` splits and merges them.
 - **Visual designs** are stored as settings, not CSS. `lib/design.ts` generates the CSS in both the panel and the page.
 - **Previews** go over a long-lived port (`PREVIEW_PORT`). When the panel closes or switches tabs the port drops and the page removes the preview by itself.
+- **AI requests** go over a port (`GENERATE_PORT`) from the panel to the worker, which reads settings from storage per request, calls the endpoint and returns raw text. The panel pings to keep the worker alive and disconnects to cancel. The panel extracts and sanitises the CSS. Prompt building and response parsing live in `lib/llm.ts`.
 - **Flash guard.** `lib/flash-guard.ts` keeps a marker (`drip:hint`) in the site's own `localStorage` so the next visit can hide `<body>` until rules apply. It holds only `on` and a colour, is read back as untrusted input, and the page is never hidden longer than 1 s.
 
 ## Rules

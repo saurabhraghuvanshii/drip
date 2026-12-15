@@ -53,3 +53,49 @@ export function isSummaryResponse(value: unknown): value is SummaryResponse {
     typeof value.truncated === 'boolean'
   );
 }
+
+// AI generation (M3) goes over a port from the panel to the background
+// worker rather than a one-off message: the panel pings while it waits, which
+// keeps the worker alive through slow model replies, and closing the panel
+// disconnects the port so the worker aborts the request.
+export const GENERATE_PORT = 'drip-generate';
+
+export type GenerateRequest = {
+  type: 'generate';
+  hostname: string;
+  prompt: string;
+  outline: string;
+  existingCss: string;
+};
+
+export type PanelToWorker = GenerateRequest | { type: 'ping' };
+
+export type GenerateErrorKind =
+  | 'settings'
+  | 'auth'
+  | 'rate-limit'
+  | 'not-found'
+  | 'server'
+  | 'network'
+  | 'timeout'
+  | 'bad-reply';
+
+export type WorkerToPanel = { type: 'result'; text: string } | { type: 'error'; kind: GenerateErrorKind; message: string };
+
+export function isPanelToWorker(value: unknown): value is PanelToWorker {
+  if (!isRecord(value)) return false;
+  if (value.type === 'ping') return true;
+  return (
+    value.type === 'generate' &&
+    typeof value.hostname === 'string' &&
+    typeof value.prompt === 'string' &&
+    typeof value.outline === 'string' &&
+    typeof value.existingCss === 'string'
+  );
+}
+
+export function isWorkerToPanel(value: unknown): value is WorkerToPanel {
+  if (!isRecord(value)) return false;
+  if (value.type === 'result') return typeof value.text === 'string';
+  return value.type === 'error' && typeof value.kind === 'string' && typeof value.message === 'string';
+}

@@ -49,11 +49,20 @@ export function sanitizeCss(input: string): SanitizeResult {
     }
   }
 
+  // The browser parser drops invalid rules silently instead of throwing, so
+  // also require that non-empty input yields at least one rule: a model that
+  // replied in prose would otherwise pass as "valid" CSS that does nothing.
   if (typeof CSSStyleSheet !== 'undefined') {
+    let ruleCount: number;
     try {
-      new CSSStyleSheet().replaceSync(css);
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      ruleCount = sheet.cssRules.length;
     } catch {
       return { ok: false, reason: 'The CSS could not be parsed.' };
+    }
+    if (ruleCount === 0 && plain.trim() !== '') {
+      return { ok: false, reason: 'That does not look like CSS: no rules could be read from it.' };
     }
   }
   return { ok: true, css };

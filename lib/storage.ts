@@ -4,7 +4,7 @@ import type { Design } from './design';
 import { pruneAssets, splitAssets, type SiteAssets } from './design-assets';
 import { entryBytes, exceedsLimit, projectedBytes, STORAGE_LIMIT_BYTES, StorageLimitError } from './storage-limit';
 import { addRule, createRule, findDesignRule, removeRule, setRuleEnabled, upsertDesign } from './rules';
-import type { Rule } from './types';
+import type { Rule, Settings } from './types';
 
 // The single place that touches extension storage. Everything is in
 // storage.local: uploaded images can be megabytes, far over storage.sync's
@@ -102,4 +102,26 @@ export async function saveDesign(hostname: string, design: Design): Promise<void
 export async function getStorageUsage(): Promise<{ used: number; quota: number }> {
   const used = await browser.storage.local.getBytesInUse(null);
   return { used, quota: STORAGE_LIMIT_BYTES };
+}
+
+// Settings, including the API key, live only in storage.local: never synced,
+// never logged. Read on every request so the worker keeps no state.
+const SETTINGS_KEY = 'local:settings';
+
+export async function getSettings(): Promise<Settings | null> {
+  return storage.getItem<Settings>(SETTINGS_KEY);
+}
+
+export function watchSettings(onChange: (settings: Settings | null) => void): () => void {
+  return storage.watch<Settings>(SETTINGS_KEY, onChange);
+}
+
+export async function saveSettings(settings: Settings): Promise<void> {
+  const value: Settings = {
+    baseUrl: settings.baseUrl.trim(),
+    model: settings.model.trim(),
+    apiKey: settings.apiKey.trim(),
+  };
+  await checkLimit([SETTINGS_KEY.replace(/^local:/, '')], [entryBytes('settings', value)]);
+  await storage.setItem(SETTINGS_KEY, value);
 }
