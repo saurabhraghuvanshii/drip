@@ -79,6 +79,8 @@ export function App() {
               rules={rules}
               hasSettings={checkSettings(settings).ok}
               onOpenSettings={() => setTab('settings')}
+              previewStatus={preview.status}
+              sendPreview={preview.send}
             />
           </div>
           <div hidden={shown !== 'design'}>

@@ -5,7 +5,7 @@ import type { Rule } from './types';
 const PREFIX = 'drip-';
 
 export type StyleTag = { key: string; css: string };
-export type Preview = { replacesRuleId: string | null; css: string };
+export type Preview = { slot: string; replacesRuleId: string | null; css: string };
 
 function pushSafe(tags: StyleTag[], key: string, css: string, label: string): void {
   if (!css) return;
@@ -19,10 +19,11 @@ function pushSafe(tags: StyleTag[], key: string, css: string, label: string): vo
  * loaded), with the rule being previewed swapped out for its draft. Anything
  * that fails sanitising is dropped rather than injected.
  */
-export function buildStyleTags(saved: Rule[], preview: Preview | null): StyleTag[] {
+export function buildStyleTags(saved: Rule[], previews: readonly Preview[]): StyleTag[] {
   const tags: StyleTag[] = [];
+  const replaced = new Set(previews.map((p) => p.replacesRuleId));
   for (const rule of enabledRules(saved)) {
-    if (preview && rule.id === preview.replacesRuleId) continue;
+    if (replaced.has(rule.id)) continue;
     let css: { main: string; assets: string };
     try {
       css = ruleCss(rule);
@@ -34,7 +35,7 @@ export function buildStyleTags(saved: Rule[], preview: Preview | null): StyleTag
     pushSafe(tags, rule.id, css.main, rule.prompt);
     pushSafe(tags, `${rule.id}-assets`, css.assets, `${rule.prompt} (files)`);
   }
-  if (preview) pushSafe(tags, 'preview', preview.css, 'preview');
+  for (const preview of previews) pushSafe(tags, `preview-${preview.slot}`, preview.css, `${preview.slot} preview`);
   return tags;
 }
 

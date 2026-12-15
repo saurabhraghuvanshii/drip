@@ -77,9 +77,11 @@ async function updateSiteRules(hostname: string, change: (rules: Rule[]) => Rule
   await writeSite(hostname, change(rules), assets);
 }
 
-export function saveNewRule(hostname: string, prompt: string, css: string): Promise<void> {
+/** Returns the new rule's id, so the caller can offer an undo. */
+export async function saveNewRule(hostname: string, prompt: string, css: string): Promise<string> {
   const rule = createRule(prompt, css, Date.now(), crypto.randomUUID());
-  return updateSiteRules(hostname, (rules) => addRule(rules, rule));
+  await updateSiteRules(hostname, (rules) => addRule(rules, rule));
+  return rule.id;
 }
 
 export function deleteRule(hostname: string, ruleId: string): Promise<void> {

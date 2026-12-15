@@ -442,3 +442,25 @@ h1 {
   width: 100%;
   min-width: 0;
 }
+
+.suggestion-status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.compare {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.kept {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}

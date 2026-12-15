@@ -117,11 +117,11 @@ export function DesignTab(props: {
 
   useEffect(() => {
     if (!dirty) {
-      sendPreview({ type: 'clear-preview' });
+      sendPreview({ type: 'clear-preview', slot: 'design' });
       return;
     }
     const timer = setTimeout(() => {
-      sendPreview({ type: 'preview', replacesRuleId: savedRuleId, css });
+      sendPreview({ type: 'preview', slot: 'design', replacesRuleId: savedRuleId, css });
     }, PREVIEW_DELAY_MS);
     return () => clearTimeout(timer);
     // previewStatus: re-send after the page (re)connects, e.g. on reload.

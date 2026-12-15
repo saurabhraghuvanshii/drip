@@ -4,6 +4,7 @@ import { GUARD_TIMEOUT_MS, guardCss, HINT_KEY, hintFor, parseHint } from '@/lib/
 import { summarizePage } from '@/lib/dom-summary';
 import {
   isPanelToPage,
+  PREVIEW_SLOTS,
   isSummaryRequest,
   PREVIEW_PORT,
   type PageToPanel,
@@ -57,10 +58,18 @@ export default defineContentScript({
     const hostname = location.hostname;
     let rules: Rule[] = [];
     let assets: SiteAssets = {};
-    let preview: Preview | null = null;
+    // At most one preview per panel tab, remembered with the port that sent
+    // it: when that panel disconnects only its own previews are dropped, not
+    // ones from a panel that has connected since.
+    const previews = new Map<string, { preview: Preview; owner: object }>();
+    const orderedPreviews = (): Preview[] =>
+      PREVIEW_SLOTS.flatMap((slot) => {
+        const entry = previews.get(slot);
+        return entry ? [entry.preview] : [];
+      });
     const render = () => {
       try {
-        syncStyleTags(document, buildStyleTags(withAssets(rules, assets), preview));
+        syncStyleTags(document, buildStyleTags(withAssets(rules, assets), orderedPreviews()));
       } catch (error: unknown) {
         console.warn('Drip: could not apply styles', error);
       }
@@ -112,12 +121,17 @@ export default defineContentScript({
       if (port.name !== PREVIEW_PORT || port.sender?.id !== browser.runtime.id) return;
       port.onMessage.addListener((message: unknown) => {
         if (!isPanelToPage(message)) return;
-        preview =
-          message.type === 'preview' ? { replacesRuleId: message.replacesRuleId, css: message.css } : null;
+        if (message.type === 'preview') {
+          const preview = { slot: message.slot, replacesRuleId: message.replacesRuleId, css: message.css };
+          previews.set(message.slot, { preview, owner: port });
+        } else if (previews.get(message.slot)?.owner === port) {
+          // A panel can only clear what it showed itself.
+          previews.delete(message.slot);
+        }
         render();
       });
       port.onDisconnect.addListener(() => {
-        preview = null;
+        for (const [slot, entry] of previews) if (entry.owner === port) previews.delete(slot);
         render();
       });
       const ready: PageToPanel = { type: 'ready' };

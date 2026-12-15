@@ -6,9 +6,21 @@
 
 export const PREVIEW_PORT = 'drip-preview';
 
+/**
+ * Each panel tab previews in its own slot, so an AI suggestion and an unsaved
+ * design can be shown together and clearing one never wipes the other.
+ * Slots are layered in PREVIEW_SLOTS order, after all saved rules.
+ */
+export const PREVIEW_SLOTS = ['design', 'ai'] as const;
+export type PreviewSlot = (typeof PREVIEW_SLOTS)[number];
+
 export type PanelToPage =
-  | { type: 'preview'; replacesRuleId: string | null; css: string }
-  | { type: 'clear-preview' };
+  | { type: 'preview'; slot: PreviewSlot; replacesRuleId: string | null; css: string }
+  | { type: 'clear-preview'; slot: PreviewSlot };
+
+function isPreviewSlot(value: unknown): value is PreviewSlot {
+  return PREVIEW_SLOTS.some((slot) => slot === value);
+}
 
 export type PageToPanel = { type: 'ready' };
 
@@ -17,7 +29,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function isPanelToPage(value: unknown): value is PanelToPage {
-  if (!isRecord(value)) return false;
+  if (!isRecord(value) || !isPreviewSlot(value.slot)) return false;
   if (value.type === 'clear-preview') return true;
   return (
     value.type === 'preview' &&
